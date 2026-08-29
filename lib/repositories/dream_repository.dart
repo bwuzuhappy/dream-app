@@ -1,130 +1,60 @@
 import '../models/dream.dart';
+import '../models/goal.dart';
+import '../models/user_profile.dart';
 import '../services/local_storage_service.dart';
 
-/// Abstraction over the source of dream entries.
+/// Abstraction over the source of the user's profile, dream and goals.
 ///
-/// UI should communicate with this interface rather than the storage
-/// implementation directly, so it can later be swapped for a remote
-/// (e.g. Supabase) implementation without touching screens.
+/// The UI communicates with this interface rather than storage directly, so it
+/// can later be swapped for a remote (e.g. Supabase) implementation without
+/// touching screens.
 abstract class DreamRepository {
-  /// Returns all recorded dreams, newest first.
-  Future<List<Dream>> getDreams();
+  // Profile
+  Future<UserProfile?> getProfile();
+  Future<UserProfile> saveProfile(UserProfile profile);
 
-  /// Returns a single dream by [id], or null if not found.
-  Future<Dream?> getDreamById(String id);
+  // Dream
+  Future<Dream?> getMyDream();
+  Future<Dream> saveDream(Dream dream);
 
-  /// Creates and persists a new dream. Returns the created dream.
-  Future<Dream> addDream({
-    required String title,
-    required String description,
-    required DreamMood mood,
-    List<String> tags,
-  });
-
-  /// Persists changes to an existing dream.
-  Future<Dream> updateDream(Dream dream);
-
-  /// Removes a dream by [id].
-  Future<void> deleteDream(String id);
-
-  /// Returns dreams whose title, description or tags match [query].
-  Future<List<Dream>> searchDreams(String query);
+  // Goals
+  Future<List<Goal>> getGoals(String dreamId);
+  Future<List<Goal>> saveGoals(List<Goal> goals);
 }
 
-/// Local journal backed by [LocalStorageService].
+/// Local implementation backed by [LocalStorageService].
 class LocalDreamRepository implements DreamRepository {
   LocalDreamRepository(this._storage);
 
   final LocalStorageService _storage;
 
-  List<Dream>? _cache;
-  bool _loaded = false;
+  @override
+  Future<UserProfile?> getProfile() => _storage.loadProfile();
 
-  Future<List<Dream>> _ensureLoaded() async {
-    if (!_loaded) {
-      _cache = await _storage.loadDreams();
-      _loaded = true;
-    }
-    return _cache!;
+  @override
+  Future<UserProfile> saveProfile(UserProfile profile) async {
+    await _storage.saveProfile(profile);
+    return profile;
   }
 
   @override
-  Future<List<Dream>> getDreams() async {
-    return List.unmodifiable(await _ensureLoaded());
-  }
+  Future<Dream?> getMyDream() => _storage.loadDream();
 
   @override
-  Future<Dream?> getDreamById(String id) async {
-    final dreams = await _ensureLoaded();
-    for (final dream in dreams) {
-      if (dream.id == id) return dream;
-    }
-    return null;
-  }
-
-  @override
-  Future<Dream> addDream({
-    required String title,
-    required String description,
-    required DreamMood mood,
-    List<String> tags = const [],
-  }) async {
-    final now = DateTime.now();
-    final dream = Dream(
-      id: 'dream-${now.microsecondsSinceEpoch}-${_randomSuffix()}',
-      title: title.trim(),
-      description: description.trim(),
-      mood: mood,
-      tags: List.unmodifiable(tags),
-      createdAt: now,
-      updatedAt: now,
-    );
-
-    final dreams = await _ensureLoaded();
-    dreams.insert(0, dream);
-    await _storage.saveDreams(dreams);
+  Future<Dream> saveDream(Dream dream) async {
+    await _storage.saveDream(dream);
     return dream;
   }
 
-  String _randomSuffix() {
-    return DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+  @override
+  Future<List<Goal>> getGoals(String dreamId) async {
+    final goals = await _storage.loadGoals();
+    return goals.where((g) => g.dreamId == dreamId).toList();
   }
 
   @override
-  Future<Dream> updateDream(Dream dream) async {
-    final dreams = await _ensureLoaded();
-    final updated = dream.copyWith(updatedAt: DateTime.now());
-
-    final index = dreams.indexWhere((d) => d.id == updated.id);
-    if (index == -1) {
-      throw StateError('Dream not found: ${updated.id}');
-    }
-    dreams[index] = updated;
-    dreams.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    await _storage.saveDreams(dreams);
-    return updated;
-  }
-
-  @override
-  Future<void> deleteDream(String id) async {
-    final dreams = await _ensureLoaded();
-    dreams.removeWhere((d) => d.id == id);
-    await _storage.saveDreams(dreams);
-  }
-
-  @override
-  Future<List<Dream>> searchDreams(String query) async {
-    final dreams = await _ensureLoaded();
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return List.unmodifiable(dreams);
-
-    return dreams
-        .where(
-          (d) =>
-              d.title.toLowerCase().contains(q) ||
-              d.description.toLowerCase().contains(q) ||
-              d.tags.any((t) => t.toLowerCase().contains(q)),
-        )
-        .toList();
+  Future<List<Goal>> saveGoals(List<Goal> goals) async {
+    await _storage.saveGoals(goals);
+    return goals;
   }
 }

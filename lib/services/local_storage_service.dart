@@ -3,66 +3,75 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/dream.dart';
-import '../models/dream_analysis.dart';
+import '../models/goal.dart';
+import '../models/user_profile.dart';
 
-/// Handles local persistence of the dream journal.
+/// Handles local persistence of profile, dream and goal data.
 ///
-/// UI screens must not call this directly; they should talk to a
-/// [DreamRepository] / [AnalysisRepository] instead. This keeps storage
-/// swappable.
+/// UI screens must not call this directly; they should talk to a repository.
+/// This keeps storage swappable (e.g. for a future backend).
 class LocalStorageService {
   LocalStorageService(this._prefs);
 
   final SharedPreferences _prefs;
 
-  static const String _dreamsKey = 'dreams_v1';
-  static const String _analysesKey = 'dream_analyses_v1';
+  static const String _profileKey = 'profile_v1';
+  static const String _dreamKey = 'dream_v1';
+  static const String _goalsKey = 'goals_v1';
 
-  /// Loads all persisted dreams, newest first.
-  Future<List<Dream>> loadDreams() async {
-    final raw = _prefs.getString(_dreamsKey);
+  // ---- Profile ----
+
+  Future<UserProfile?> loadProfile() async {
+    final raw = _prefs.getString(_profileKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return UserProfile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveProfile(UserProfile profile) async {
+    await _prefs.setString(_profileKey, jsonEncode(profile.toJson()));
+  }
+
+  // ---- Dream ----
+
+  Future<Dream?> loadDream() async {
+    final raw = _prefs.getString(_dreamKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return Dream.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveDream(Dream dream) async {
+    await _prefs.setString(_dreamKey, jsonEncode(dream.toJson()));
+  }
+
+  // ---- Goals ----
+
+  Future<List<Goal>> loadGoals() async {
+    final raw = _prefs.getString(_goalsKey);
     if (raw == null || raw.isEmpty) return [];
-
     try {
       final decoded = jsonDecode(raw) as List<dynamic>;
-      final dreams = decoded
-          .map((e) => Dream.fromJson(e as Map<String, dynamic>))
+      final goals = decoded
+          .map((e) => Goal.fromJson(e as Map<String, dynamic>))
           .toList();
-      dreams.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return dreams;
+      goals.sort((a, b) => a.order.compareTo(b.order));
+      return goals;
     } catch (_) {
-      // Corrupt or incompatible data; return empty rather than crash.
       return [];
     }
   }
 
-  /// Persists the full list of dreams.
-  Future<void> saveDreams(List<Dream> dreams) async {
-    final encoded = jsonEncode(dreams.map((d) => d.toJson()).toList());
-    await _prefs.setString(_dreamsKey, encoded);
-  }
-
-  /// Loads all persisted dream analyses.
-  Future<List<DreamAnalysis>> loadAnalyses() async {
-    final raw = _prefs.getString(_analysesKey);
-    if (raw == null || raw.isEmpty) return [];
-
-    try {
-      final decoded = jsonDecode(raw) as List<dynamic>;
-      final analyses = decoded
-          .map((e) => DreamAnalysis.fromJson(e as Map<String, dynamic>))
-          .toList();
-      analyses.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return analyses;
-    } catch (_) {
-      // Corrupt or incompatible data; return empty rather than crash.
-      return [];
-    }
-  }
-
-  /// Persists the full list of dream analyses.
-  Future<void> saveAnalyses(List<DreamAnalysis> analyses) async {
-    final encoded = jsonEncode(analyses.map((a) => a.toJson()).toList());
-    await _prefs.setString(_analysesKey, encoded);
+  Future<void> saveGoals(List<Goal> goals) async {
+    await _prefs.setString(
+      _goalsKey,
+      jsonEncode(goals.map((g) => g.toJson()).toList()),
+    );
   }
 }

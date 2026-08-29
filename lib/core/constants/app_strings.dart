@@ -1,9 +1,9 @@
-/// Centralized string literals for the Dream app.
+/// Centralized string literals for the Dream app (ambition platform).
 class AppStrings {
   AppStrings._();
 
   static const String appName = 'Dream App';
-  static const String tagline = 'Journal your dreams';
+  static const String tagline = 'Turn your ambition into a pathway';
 
   // Greetings
   static const String greetingMorning = 'Good morning';
@@ -11,138 +11,124 @@ class AppStrings {
   static const String greetingEvening = 'Good evening';
   static const String greetingPrefix = ',';
 
+  // Welcome
+  static const String welcomeHeadline =
+      'Your dream is bigger\nthan your circumstances.';
+  static const String welcomeBody =
+      'Tell us where you want to go. We\'ll help you discover the path to get there.';
+  static const String startMyJourney = 'Start My Journey';
+  static const String haveAccount = 'I already have an account';
+
+  // Onboarding
+  static const String onboardingProfileTitle = 'Tell us about yourself';
+  static const String onboardingProfileSubtitle =
+      'A few basics so we can tailor your journey.';
+  static const String firstNameLabel = 'First name';
+  static const String firstNameHint = 'e.g. Amani';
+  static const String ageLabel = 'Age';
+  static const String ageHint = 'e.g. 17';
+  static const String countryLabel = 'Country';
+  static const String countryHint = 'e.g. Rwanda';
+  static const String educationLevelLabel = 'Current education level';
+  static const String firstNameRequired = 'Please enter your first name';
+  static const String firstNameTooLong = 'Please enter a shorter name';
+
+  static const String dreamSetupTitle = 'What\'s your dream?';
+  static const String dreamSetupSubtitle =
+      'It can be a career, a business, something you want to create, or a '
+      'future you want to build.';
+  static const String dreamInputLabel = 'I want to...';
+  static const String dreamInputHint = 'Become a software engineer';
+  static const String dreamExamplesTitle = 'Examples';
+  static const String dreamCategoryTitle = 'What category does your dream fit best?';
+  static const String dreamPositionTitle = 'Where are you right now?';
+  static const String dreamChallengeTitle =
+      'What\'s standing between you and your dream?';
+  static const String dreamChallengeSubtitle = 'Select all that apply.';
+  static const String next = 'Next';
+  static const String back = 'Back';
+  static const String skip = 'Skip';
+
+  // Onboarding complete
+  static const String completeTitle = 'You\'re on your way.';
+  static const String completeBody = 'Your journey starts here.';
+  static const String buildMyPath = 'Build My Path';
+
   // Home
-  static const String homePrompt = 'What did you dream about?';
-  static const String captureDream = 'Capture a dream';
-  static const String captureDreamBody =
-      'Your dreams can reveal patterns, feelings and ideas worth remembering.';
-  static const String recordDream = 'Record a Dream';
-  static const String recentDreams = 'Recent Dreams';
+  static const String yourDream = 'Your Dream';
+  static const String viewMyPath = 'View My Path';
+  static const String viewMyDream = 'View My Dream';
+  static const String yourJourney = 'Your Journey';
+  static const String gettingStarted = 'Getting started';
+  static const String journeyStartsHere = 'Your journey starts here.';
+  static const String journeyEmptyBody = 'Let\'s build your first milestone.';
+  static const String milestonesComplete = 'milestones completed';
+  static const String yourNextStep = 'Your next step';
+  static const String whyThisMatters = 'Why this matters';
+  static const String exploreResources = 'Explore Resources';
+  static const String opportunitiesForYou = 'Opportunities for you';
+  static const String quickActions = 'Quick Actions';
+  static const String findEducation = 'Find Education';
+  static const String findOpportunities = 'Find Opportunities';
+  static const String buildSkills = 'Build Skills';
+  static const String viewRoadmap = 'View My Roadmap';
   static const String seeAll = 'See all';
-  static const String homeEmptyTitle = 'No dreams recorded yet';
-  static const String homeEmptyBody = 'Start your journal tonight.';
 
-  // Dreams
-  static const String myDreams = 'My Dreams';
-  static const String recordDreamShort = 'Record Dream';
-  static const String emptyJournalTitle = 'Your dream journal is empty';
-  static const String emptyJournalBody =
-      'Capture your first dream before the details fade away.';
-  static const String recordFirstDream = 'Record Your First Dream';
-  static const String searchDreams = 'Search your dreams...';
-  static const String noResultsTitle = 'No dreams found';
-  static const String noResultsBody = 'Try another search term.';
+  // My Dream
+  static const String myDream = 'My Dream';
+  static const String yourAmbition = 'Your ambition';
+  static const String category = 'Category';
+  static const String currentStage = 'Current stage';
+  static const String mainChallenges = 'Main challenges';
+  static const String editDream = 'Edit Dream';
+  static const String yourPath = 'Your Path';
+  static const String noDreamYetTitle = 'You haven\'t set your dream yet';
+  static const String noDreamYetBody = 'Tell us what you want to achieve to get started.';
+  static const String setYourDream = 'Set Your Dream';
 
-  // Record / Edit form
-  static const String recordDreamTitle = 'Record a Dream';
-  static const String editDreamTitle = 'Edit Dream';
-  static const String titleLabel = 'Dream title';
-  static const String titleHint = 'Enter a title...';
-  static const String descriptionLabel = 'What happened?';
-  static const String descriptionHint = 'Tell your dream...';
-  static const String moodPrompt = 'How did you feel?';
-  static const String tagsPrompt = 'Tags';
-  static const String addTag = 'Add tag';
-  static const String saveDream = 'Save Dream';
-  static const String saving = 'Saving...';
-  static const String titleRequired = 'Please enter a title';
-  static const String descriptionRequired = 'Please describe your dream';
-  static const String dreamSaved = 'Dream saved';
-  static const String dreamUpdated = 'Dream updated';
-  static const String dreamDeleted = 'Dream deleted';
-  static const String saveError =
-      'Something went wrong. Your dream wasn\'t saved. Please try again.';
+  // Progress
+  static const String myProgress = 'My Progress';
+  static const String overallProgress = 'Overall Progress';
+  static const String currentMilestone = 'Current Milestone';
+  static const String completed = 'Completed';
+  static const String upcoming = 'Upcoming';
+  static const String skillsToBuild = 'Skills to Build';
+  static const String progressEmptyTitle = 'Your journey is just beginning.';
+  static const String progressEmptyBody =
+      'Complete your first milestone to start tracking progress.';
+  static const String noCurrentMilestone = 'All milestones complete';
+  static const String allDone = 'You\'ve completed every milestone.';
 
-  // Tag dialog
-  static const String newTagTitle = 'Add a tag';
-  static const String tagHint = 'e.g. flying, water, school';
-  static const String add = 'Add';
-  static const String cancel = 'Cancel';
-  static const String duplicateTag = 'That tag already exists';
-
-  // Detail
-  static const String moodLabel = 'Mood';
-  static const String dateLabel = 'Recorded';
-  static const String tagsLabel = 'Tags';
-  static const String dreamLabel = 'Dream';
-
-  // Analysis
-  static const String analyzeDream = 'Analyze Dream';
-  static const String viewAnalysis = 'View Analysis';
-  static const String analysisAvailableTitle = 'Analysis available';
-  static const String analysisAvailableBody = 'View your dream insights';
-  static const String analyzeDreamBody =
-      'Explore possible themes, symbols and emotions.';
-  static const String dreamAnalysisTitle = 'Dream Analysis';
-  static const String dreamLangImportEntry = 'A possible interpretation';
-  static const String overallInterpretation = 'Overall Interpretation';
-  static const String emotionalLandscape = 'Emotional Landscape';
-  static const String dreamSymbols = 'Dream Symbols';
-  static const String possibleThemes = 'Possible Themes';
-  static const String possibleMeanings = 'Possible Meanings';
-  static const String questionsToReflectOn = 'Questions to Reflect On';
-  static const String saveAnalysis = 'Save Analysis';
-  static const String analyze = 'Analyze';
-  static const String tryAgain = 'Try Again';
-  static const String analysisSaved = 'Analysis saved';
-  static const String analysisFailedTitle = 'We couldn\'t analyze this dream';
-  static const String analysisFailedBody =
-      'Something went wrong while generating your reflection.';
-  static const String analysisDisclaimer =
-      'Dream interpretations are reflective possibilities, not predictions or '
-      'professional advice.';
-  static const String noSymbolsFound = 'No clear symbols were identified.';
-  static const String noEmotionsFound =
-      'No strong emotional signals were identified.';
-  static const String loadingMain = 'Dreaming up insights...';
-  static const String loadingSubtitle =
-      'Exploring the themes and emotions within your dream.';
-  static const String loadingMsgThemes = 'Looking for recurring themes...';
-  static const String loadingMsgPatterns = 'Exploring emotional patterns...';
-  static const String loadingMsgSymbols = 'Identifying dream symbols...';
-  static const String loadingMsgConnect = 'Connecting the details...';
-  static const String loadingMsgReflection = 'Preparing your reflection...';
-  static const String analyzedBadge = 'Analyzed';
-  static const String demoProviderNotice =
-      'Demo analysis · local only · no real AI connected';
-  static const String edit = 'Edit';
-  static const String delete = 'Delete';
-  static const String deleteTitle = 'Delete this dream?';
-  static const String deleteBody =
-      'This dream will be removed from your journal.';
-
-  // Filters
+  // Opportunities
+  static const String discoverOpportunities = 'Discover Opportunities';
+  static const String searchOpportunities = 'Search scholarships, courses...';
   static const String filter = 'Filter';
-  static const String moodFilter = 'Mood';
-  static const String dateFilter = 'Date';
-  static const String allMoods = 'All';
-  static const String allTime = 'All time';
-  static const String today = 'Today';
-  static const String thisWeek = 'This week';
-  static const String thisMonth = 'This month';
-  static const String viewAllDreams = 'View all dreams';
-
-  // Insights
-  static const String insightsTitle = 'Your Dream Insights';
-  static const String totalDreams = 'Total dreams';
-  static const String dreamsThisWeek = 'Dreams this week';
-  static const String mostCommonMood = 'Most common mood';
-  static const String currentStreak = 'Current streak';
-  static const String recurringSymbols = 'Recurring symbols';
-  static const String dreamPatterns = 'Dream patterns';
-  static const String comingSoon = 'Coming soon';
-  static const String notEnoughData = 'Not enough data yet';
-  static const String insightsSubtitle = 'Your sleep & dream trends';
+  static const String allTypes = 'All types';
+  static const String noOpportunitiesTitle = 'No opportunities found';
+  static const String noOpportunitiesBody = 'Try adjusting your search or filters.';
 
   // Profile
   static const String profileTitle = 'Profile';
-  static const String dreamJourney = 'Your Dream Journey';
-  static const String dreamsRecorded = 'Dreams recorded';
-  static const String dreamsAnalyzed = 'Dreams analyzed';
-
-  // Settings rows
-  static const String notifications = 'Notifications';
-  static const String appearance = 'Appearance';
+  static const String myDreamEntry = 'My Dream';
+  static const String mySkills = 'My Skills';
+  static const String savedOpportunities = 'Saved Opportunities';
+  static const String settings = 'Settings';
   static const String privacy = 'Privacy';
   static const String about = 'About';
+  static const String comingSoon = 'Coming soon';
+  static const String notSet = 'Not set';
+
+  // Generic
+  static const String save = 'Save';
+  static const String cancel = 'Cancel';
+  static const String done = 'Done';
+  static const String retry = 'Retry';
+  static const String add = 'Add';
+  static const String errorOops = 'Something went wrong';
+  static const String saveError = 'Something went wrong. Please try again.';
+
+  // Messaging (progress screen / home)
+  static const String guidanceMessage =
+      'We help you find the path, discover opportunities and build the skills. '
+      'Your journey stays in your hands.';
 }

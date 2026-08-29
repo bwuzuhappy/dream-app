@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../features/home/home_screen.dart';
-import '../features/insights/insights_screen.dart';
+import '../features/my_dream/my_dream_screen.dart';
+import '../features/opportunities/opportunities_screen.dart';
 import '../features/profile/profile_screen.dart';
-import '../features/dreams/dreams_screen.dart';
+import '../features/progress/progress_screen.dart';
 
-/// Persistent bottom navigation shell hosting the four main destinations.
-///
-/// Uses an [IndexedStack] so destinations keep their state and are not
-/// rebuilt unnecessarily when switching tabs.
+/// The main 5-tab app experience, shown after onboarding.
 class AppNavigation extends StatefulWidget {
   const AppNavigation({super.key});
 
@@ -19,9 +17,7 @@ class AppNavigation extends StatefulWidget {
 class _AppNavigationState extends State<AppNavigation> {
   int _index = 0;
 
-  void _selectTab(int index) {
-    setState(() => _index = index);
-  }
+  void _select(int index) => setState(() => _index = index);
 
   @override
   Widget build(BuildContext context) {
@@ -29,30 +25,36 @@ class _AppNavigationState extends State<AppNavigation> {
       body: IndexedStack(
         index: _index,
         children: [
-          HomeScreen(onNavigateToTab: _selectTab),
-          const DreamsScreen(),
-          const InsightsScreen(),
-          const ProfileScreen(),
+          HomeScreen(onOpenTab: _select),
+          const MyDreamScreen(),
+          const OpportunitiesScreen(),
+          const ProgressScreen(),
+          ProfileScreen(onOpenTab: _select),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: _selectTab,
+        onDestinationSelected: _select,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
+            selectedIcon: Icon(Icons.home),
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book_rounded),
-            label: 'Dreams',
+            icon: Icon(Icons.flag_outlined),
+            selectedIcon: Icon(Icons.flag),
+            label: 'My Dream',
           ),
           NavigationDestination(
-            icon: Icon(Icons.insights_outlined),
-            selectedIcon: Icon(Icons.insights_rounded),
-            label: 'Insights',
+            icon: Icon(Icons.explore_outlined),
+            selectedIcon: Icon(Icons.explore),
+            label: 'Opportunities',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.trending_up_outlined),
+            selectedIcon: Icon(Icons.trending_up),
+            label: 'Progress',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),

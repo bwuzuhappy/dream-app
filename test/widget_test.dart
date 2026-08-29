@@ -3,281 +3,218 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:dream_app/app.dart';
-import 'package:dream_app/core/widgets/app_button.dart';
-import 'package:dream_app/features/analysis/data/analysis_controller.dart';
-import 'package:dream_app/features/dreams/data/dream_controller.dart';
-import 'package:dream_app/models/dream.dart';
-import 'package:dream_app/repositories/analysis_repository.dart';
+import 'package:dream_app/core/constants/app_strings.dart';
+import 'package:dream_app/core/state/app_controller.dart';
+import 'package:dream_app/core/widgets/goal_card.dart';
+import 'package:dream_app/models/enums.dart';
 import 'package:dream_app/repositories/dream_repository.dart';
-import 'package:dream_app/services/ai/mock_ai_service.dart';
-import 'package:dream_app/services/analysis/dream_analysis_service.dart';
 import 'package:dream_app/services/local_storage_service.dart';
 
-class _TestDeps {
-  _TestDeps({required this.dreamController, required this.analysisController});
-
-  final DreamController dreamController;
-  final AnalysisController analysisController;
-}
-
-Future<_TestDeps> _testDeps() async {
+/// Builds a clean AppController backed by throwaway in-memory storage.
+Future<AppController> _newController() async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final storage = LocalStorageService(prefs);
-
-  final dreamController = DreamController(LocalDreamRepository(storage));
-  await dreamController.load();
-
-  final analysisController = AnalysisController(
-    analysisService: DreamAnalysisService(
-      const MockAiService(),
-      LocalAnalysisRepository(storage),
-    ),
-  );
-  await analysisController.load();
-
-  return _TestDeps(
-    dreamController: dreamController,
-    analysisController: analysisController,
-  );
+  final controller = AppController(LocalDreamRepository(storage));
+  await controller.load();
+  return controller;
 }
 
-Future<Dream> _seedDream(DreamController controller, String title) async {
-  return controller.addDream(
-    title: title,
-    description: 'A short description for $title.',
-    mood: DreamMood.calm,
-    tags: const ['test'],
-  );
+/// Pumps the app with a ready controller on a tall viewport so full-screen
+/// onboarding content is tappable without scrolling.
+Future<void> _pumpApp(WidgetTester tester, AppController controller) async {
+  tester.view.physicalSize = const Size(800, 1400);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(DreamApp(controller: controller));
+  await tester.pumpAndSettle();
 }
 
-Future<void> _pumpApp(WidgetTester tester, _TestDeps deps) async {
-  await tester.pumpWidget(
-    DreamApp(
-      dreamController: deps.dreamController,
-      analysisController: deps.analysisController,
-    ),
+/// Drives the 4-screen onboarding flow: Welcome → Profile → Dream → Complete.
+Future<void> _completeOnboarding(WidgetTester tester) async {
+  // Welcome → Profile.
+  await tester.tap(find.text(AppStrings.startMyJourney));
+  await tester.pumpAndSettle();
+
+  await tester.enterText(
+    find.widgetWithText(TextFormField, AppStrings.firstNameLabel),
+    'Amani',
   );
+  await tester.enterText(
+    find.widgetWithText(TextFormField, AppStrings.ageLabel),
+    '17',
+  );
+  await tester.enterText(
+    find.widgetWithText(TextFormField, AppStrings.countryLabel),
+    'Rwanda',
+  );
+  await tester.tap(find.byType(DropdownButtonFormField<EducationLevel>));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('High School').last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(AppStrings.next));
+  await tester.pumpAndSettle();
+
+  // Profile → Dream setup.
+  await tester.enterText(
+    find.widgetWithText(TextFormField, AppStrings.dreamInputLabel),
+    'Become a software engineer',
+  );
+  await tester.tap(find.textContaining('Technology'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(AppStrings.done));
+  await tester.pumpAndSettle();
+
+  // Dream setup → Complete → Main app.
+  expect(find.text(AppStrings.completeTitle), findsOneWidget);
+  await tester.tap(find.text(AppStrings.buildMyPath));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('App renders home screen with navigation bar', (
+  testWidgets('First launch shows the welcome onboarding screen', (
     WidgetTester tester,
   ) async {
-    final deps = await _testDeps();
-    await _pumpApp(tester, deps);
+    final controller = await _newController();
+    await _pumpApp(tester, controller);
 
-    expect(find.text('Capture a dream'), findsOneWidget);
-    expect(find.text('Recent Dreams'), findsOneWidget);
+    expect(find.text(AppStrings.startMyJourney), findsOneWidget);
+  });
+
+  testWidgets('Onboarding lands on the 5-tab main app', (
+    WidgetTester tester,
+  ) async {
+    final controller = await _newController();
+    await _pumpApp(tester, controller);
+    await _completeOnboarding(tester);
+
     expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Dreams'), findsOneWidget);
-    expect(find.text('Insights'), findsOneWidget);
+    expect(find.text('My Dream'), findsOneWidget);
+    expect(find.text('Opportunities'), findsOneWidget);
+    expect(find.text('Progress'), findsOneWidget);
     expect(find.text('Profile'), findsOneWidget);
   });
 
-  testWidgets('Bottom navigation switches between destinations', (
+  testWidgets('Bottom navigation switches between tabs', (
     WidgetTester tester,
   ) async {
-    final deps = await _testDeps();
-    await _pumpApp(tester, deps);
+    final controller = await _newController();
+    await _pumpApp(tester, controller);
+    await _completeOnboarding(tester);
 
-    await tester.tap(find.text('Dreams'));
+    await tester.tap(find.text('My Dream'));
     await tester.pumpAndSettle();
-    expect(find.text('My Dreams'), findsOneWidget);
+    expect(find.text(AppStrings.yourPath), findsOneWidget);
 
-    await tester.tap(find.text('Insights'));
+    await tester.tap(find.text('Opportunities'));
     await tester.pumpAndSettle();
-    expect(find.text('Your Dream Insights'), findsOneWidget);
+    expect(find.text(AppStrings.discoverOpportunities), findsOneWidget);
+
+    await tester.tap(find.text('Progress'));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.overallProgress), findsOneWidget);
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Your Dream Journey'), findsOneWidget);
+    expect(find.text(AppStrings.comingSoon), findsNWidgets(2));
   });
 
-  testWidgets('Recording a dream adds it to the journal', (
+  testWidgets('Roadmap is seeded and progress derives from milestones', (
     WidgetTester tester,
   ) async {
-    final deps = await _testDeps();
-    await _pumpApp(tester, deps);
+    final controller = await _newController();
+    await _pumpApp(tester, controller);
+    await _completeOnboarding(tester);
 
-    await tester.tap(find.text('Dreams'));
+    expect(controller.totalMilestones, 8);
+    expect(controller.progressPercent, 12.5);
+
+    await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Record a Dream'));
-    await tester.pumpAndSettle();
+    expect(find.text('1 of 8 milestones completed'), findsOneWidget);
 
-    expect(find.text('Record a Dream'), findsOneWidget);
-
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Enter a title...'),
-      'Flying Test',
+    // Toggle the first upcoming milestone.
+    await tester.tap(
+      find.widgetWithText(GoalCard, 'Build the right skills'),
     );
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Tell your dream...'),
-      'I was flying over the ocean.',
-    );
-    await tester.tap(find.text('Save Dream'));
     await tester.pumpAndSettle();
-
-    expect(find.text('My Dreams'), findsOneWidget);
-    expect(find.text('Flying Test'), findsOneWidget);
-    expect(deps.dreamController.totalDreams, 1);
+    expect(controller.progressPercent, 25);
+    expect(controller.completedMilestones, 2);
   });
 
-  testWidgets('Editing a dream updates it', (WidgetTester tester) async {
-    final deps = await _testDeps();
-    await _seedDream(deps.dreamController, 'Original Title');
-    await _pumpApp(tester, deps);
-
-    await tester.tap(find.text('Dreams'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Original Title'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('More options'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit'));
-    await tester.pumpAndSettle();
-
-    // Change the title (first form field).
-    await tester.enterText(find.byType(TextFormField).first, 'Edited Title');
-    await tester.tap(find.text('Save Dream'));
-    await tester.pumpAndSettle();
-
-    // Back on the detail screen with the updated title.
-    expect(find.text('Edited Title'), findsOneWidget);
-    expect(deps.dreamController.dreams.first.title, 'Edited Title');
-  });
-
-  testWidgets('Deleting a dream removes it after confirmation', (
+  testWidgets('My Dream tab shows the ambition and its roadmap', (
     WidgetTester tester,
   ) async {
-    final deps = await _testDeps();
-    await _seedDream(deps.dreamController, 'Doomed Dream');
-    await _pumpApp(tester, deps);
+    final controller = await _newController();
+    await _pumpApp(tester, controller);
+    await _completeOnboarding(tester);
 
-    await tester.tap(find.text('Dreams'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Doomed Dream'));
+    await tester.tap(find.text('My Dream'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('More options'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
-    await tester.pumpAndSettle();
-
-    // Confirmation dialog.
-    expect(find.text('Delete this dream?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
-    await tester.pumpAndSettle();
-
-    // Back on the empty Dreams screen.
-    expect(find.text('My Dreams'), findsOneWidget);
-    expect(find.text('Doomed Dream'), findsNothing);
-    expect(deps.dreamController.totalDreams, 0);
+    expect(find.text('Become a software engineer'), findsOneWidget);
+    expect(find.text('Understand your goal'), findsOneWidget);
   });
 
-  testWidgets('Search filters dreams while typing', (
+  testWidgets('Opportunities can be searched and filtered', (
     WidgetTester tester,
   ) async {
-    final deps = await _testDeps();
-    await _seedDream(deps.dreamController, 'Alpha Dream');
-    await _seedDream(deps.dreamController, 'Beta Dream');
-    await _pumpApp(tester, deps);
+    final controller = await _newController();
+    await _pumpApp(tester, controller);
+    await _completeOnboarding(tester);
 
-    await tester.tap(find.text('Dreams'));
+    await tester.tap(find.text('Opportunities'));
     await tester.pumpAndSettle();
+    expect(find.text('STEM Scholarship'), findsOneWidget);
 
-    expect(find.text('Alpha Dream'), findsOneWidget);
-    expect(find.text('Beta Dream'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField).first, 'Alpha');
+    await tester.enterText(find.byType(TextField).first, 'mentor');
     await tester.pumpAndSettle();
+    expect(find.text('Career Mentorship'), findsOneWidget);
+    expect(find.text('STEM Scholarship'), findsNothing);
 
-    expect(find.text('Alpha Dream'), findsOneWidget);
-    expect(find.text('Beta Dream'), findsNothing);
+    await tester.enterText(find.byType(TextField).first, '');
+    await tester.pumpAndSettle();
+    expect(find.text('STEM Scholarship'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Scholarship'));
+    await tester.pumpAndSettle();
+    expect(find.text('STEM Scholarship'), findsOneWidget);
+    expect(find.text('Career Mentorship'), findsNothing);
   });
 
-  test('Dreams persist across a controller restart', () async {
+  test('Profile, dream and goals persist across a controller restart', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final storage = LocalStorageService(prefs);
 
-    final first = DreamController(LocalDreamRepository(storage));
+    final first = AppController(LocalDreamRepository(storage));
     await first.load();
-    await first.addDream(
-      title: 'Persisted',
-      description: 'Still here',
-      mood: DreamMood.happy,
+    await first.updateProfile(
+      firstName: 'Amani',
+      age: 18,
+      country: 'Rwanda',
+      educationLevel: EducationLevel.highSchool,
     );
+    await first.createDream(
+      title: 'Become a doctor',
+      category: DreamCategory.medicineHealth,
+      currentStage: CurrentStage.exploring,
+      challenges: const [DreamChallenge.needEducation],
+    );
+    await first.completeOnboarding();
 
     // Simulate a fresh app launch using the same backing storage.
-    final second = DreamController(LocalDreamRepository(storage));
+    final second = AppController(LocalDreamRepository(storage));
     await second.load();
-    expect(second.totalDreams, 1);
-    expect(second.dreams.first.title, 'Persisted');
-  });
 
-  testWidgets('Analyzing a dream produces a saveable analysis', (
-    WidgetTester tester,
-  ) async {
-    final deps = await _testDeps();
-    final dream = await _seedDream(deps.dreamController, 'Flying Dream');
-    await _pumpApp(tester, deps);
-
-    // Open the dream detail screen.
-    await tester.tap(find.text('Dreams'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Flying Dream'));
-    await tester.pumpAndSettle();
-
-    // Analyze button should be present (no analysis yet).
-    expect(find.widgetWithText(AppButton, 'Analyze Dream'), findsOneWidget);
-
-    // Scroll the button into view (it sits below the fold on small screens).
-    final analyzeButton = find.widgetWithText(AppButton, 'Analyze Dream');
-    await tester.ensureVisible(analyzeButton);
-    await tester.pumpAndSettle();
-
-    await tester.tap(analyzeButton);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300)); // fade transition
-
-    // Loading experience appears.
-    expect(find.text('Dreaming up insights...'), findsOneWidget);
-
-    // Advance through the simulated latency, then settle.
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
-
-    // Result screen with interpretation sections.
-    expect(find.text('Overall Interpretation'), findsOneWidget);
-
-    // Scroll to the Save button at the bottom of the lazy result list.
-    await tester.scrollUntilVisible(
-      find.text('Save Analysis'),
-      300,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Save Analysis'), findsOneWidget);
-
-    // Save it.
-    await tester.tap(find.text('Save Analysis'));
-    await tester.pumpAndSettle();
-
-    expect(deps.analysisController.hasAnalysis(dream.id), isTrue);
-
-    // Reopen the dream — now shows "View Analysis".
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('View Analysis'),
-      300,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('View Analysis'), findsOneWidget);
-    expect(deps.analysisController.analyzedCount, 1);
+    expect(second.isOnboarded, isTrue);
+    expect(second.firstName, 'Amani');
+    expect(second.profile?.age, 18);
+    expect(second.dream?.title, 'Become a doctor');
+    expect(second.dream?.category, DreamCategory.medicineHealth);
+    expect(second.dream?.currentStage, CurrentStage.exploring);
+    expect(second.dream?.challenges, [DreamChallenge.needEducation]);
+    expect(second.totalMilestones, 8);
+    expect(second.completedMilestones, 1);
   });
 }
