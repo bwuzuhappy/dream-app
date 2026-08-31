@@ -1,79 +1,40 @@
 import 'package:flutter/foundation.dart';
 
 import '../../models/dream.dart';
+import '../../models/education_path.dart';
 import '../../models/enums.dart';
 import '../../models/goal.dart';
 import '../../models/opportunity.dart';
+import '../../models/roadmap.dart';
+import '../../models/roadmap_step.dart';
+import '../../models/skill.dart';
 import '../../models/user_profile.dart';
 import '../../repositories/dream_repository.dart';
+import '../../repositories/roadmap_repository.dart';
+import '../../services/dream_engine/dream_engine.dart';
+import '../../services/dream_engine/local_dream_engine.dart';
 import '../../data/demo_opportunities.dart';
 
-/// The standard roadmap milestones generated for a new dream.
+/// Shared observable state for the user's profile, dream, roadmap and progress.
 ///
-/// Only the first milestone is marked complete after onboarding; nothing is
-/// fabricated beyond that.
-class DefaultRoadmap {
-  DefaultRoadmap._();
-
-  static List<({GoalCategory category, String title, String? description})>
-      steps() {
-    return const [
-      (
-        category: GoalCategory.career,
-        title: 'Understand your goal',
-        description: 'Clarify exactly what you want to achieve and why.',
-      ),
-      (
-        category: GoalCategory.skill,
-        title: 'Build the right skills',
-        description: 'Identify and start developing the skills your dream needs.',
-      ),
-      (
-        category: GoalCategory.education,
-        title: 'Find education opportunities',
-        description: 'Explore courses, programs and qualifications that fit.',
-      ),
-      (
-        category: GoalCategory.experience,
-        title: 'Gain experience',
-        description: 'Get hands-on through projects, volunteering or practice.',
-      ),
-      (
-        category: GoalCategory.opportunity,
-        title: 'Find internships',
-        description: 'Land opportunities that build real-world proof of ability.',
-      ),
-      (
-        category: GoalCategory.portfolio,
-        title: 'Build your portfolio',
-        description: 'Showcase your work to stand out to programs and employers.',
-      ),
-      (
-        category: GoalCategory.networking,
-        title: 'Connect with mentors',
-        description: 'Find people who can guide and open doors for you.',
-      ),
-      (
-        category: GoalCategory.career,
-        title: 'Launch your career',
-        description: 'Turn your skills and experience into a concrete next step.',
-      ),
-    ];
-  }
-}
-
-/// Shared observable state for the user's profile, dream and goals.
+/// Screens watch this controller (via [AppScope]) so the UI updates immediately
+/// when data changes — no restart required.
 ///
-/// Screens watch this controller (via [AppScope]) so the UI updates
-/// immediately when data changes — no restart required.
+/// The Dream Engine is injected through the [DreamEngine] abstraction so a
+/// backend/AI engine can replace the local generator later without touching the
+/// UI.
 class AppController extends ChangeNotifier {
-  AppController(this._repository);
-
-  final DreamRepository _repository;
-
+  AppController(
+    this._repository, {
+    required this._roadmapRepository,
+    DreamEngine? dreamEngine,
+  }) : _dreamEngine = dreamEngine ?? LocalDreamEngine();  final DreamRepository _repository;
+  final RoadmapRepository _roadmapRepository;
+  final DreamEngine _dreamEngine;
   UserProfile? _profile;
   Dream? _dream;
   List<Goal> _goals = [];
+  Roadmap? _roadmap;
   bool _loading = true;
   Object? _error;
 
@@ -82,12 +43,25 @@ class AppController extends ChangeNotifier {
   UserProfile? get profile => _profile;
   Dream? get dream => _dream;
   List<Goal> get goals => List.unmodifiable(_goals);
+  Roadmap? get roadmap => _roadmap;
   bool get loading => _loading;
   bool get hasLoaded => !_loading;
   Object? get error => _error;
 
   bool get isOnboarded => _profile?.onboardingCompleted ?? false;
   String get firstName => _profile?.firstName ?? '';
+
+  /// The skills suggested alongside the current roadmap, if generated.
+  List<Skill> get suggestedSkills => _plan?.skills ?? const [];
+
+  /// The education pathways suggested alongside the current roadmap.
+  List<EducationPath> get educationPaths => _plan?.educationPaths ?? const [];
+
+  /// True once a roadmap has been built for the current dream.
+  bool get hasRoadmap =>
+      _roadmap != null && _roadmap!.dreamId == _dream?.id;
+
+  DreamPlan? _plan;
 
   // ---- Load ----
 
@@ -100,6 +74,9 @@ class AppController extends ChangeNotifier {
       _dream = await _repository.getMyDream();
       final dreamId = _dream?.id;
       _goals = dreamId == null ? [] : await _repository.getGoals(dreamId);
+      _roadmap = dreamId == null
+          ? null
+          : (await _roadmapRepository.getMyRoadmap());
     } catch (e) {
       _error = e;
     } finally {
@@ -164,7 +141,8 @@ class AppController extends ChangeNotifier {
     return saved;
   }
 
-  /// Creates a new dream and seeds the standard roadmap.
+  /// Creates a new dream. The roadmap is NOT generated here — it is built when
+  /// the user taps "Build My Path" (see [buildRoadmap]).
   Future<Dream> createDream({
     required String title,
     String? description,
@@ -185,36 +163,16 @@ class AppController extends ChangeNotifier {
     );
     final saved = await _repository.saveDream(dream);
     _dream = saved;
-    _goals = await _seedRoadmap(saved.id);
+    _goals = [];
+    // A new dream invalidates any previous roadmap.
+    _roadmap = null;
+    _plan = null;
     notifyListeners();
     return saved;
   }
 
-  Future<List<Goal>> _seedRoadmap(String dreamId) async {
-    final now = DateTime.now();
-    final steps = DefaultRoadmap.steps();
-    final goals = <Goal>[];
-    for (var i = 0; i < steps.length; i++) {
-      final step = steps[i];
-      goals.add(
-        Goal(
-          id: 'goal-$dreamId-$i',
-          dreamId: dreamId,
-          title: step.title,
-          description: step.description,
-          category: step.category,
-          isCompleted: i == 0, // First milestone complete after onboarding.
-          order: i,
-          createdAt: now,
-          completedAt: i == 0 ? now : null,
-        ),
-      );
-    }
-    await _repository.saveGoals(goals);
-    return goals;
-  }
-
-  /// Updates an existing dream and its roadmap if needed.
+  /// Updates an existing dream. Does NOT silently recreate the roadmap; see
+  /// [buildRoadmap] / [regenerateRoadmap] which are explicit user actions.
   Future<Dream> updateDream({
     required String title,
     String? description,
@@ -235,18 +193,189 @@ class AppController extends ChangeNotifier {
     return saveDream(updated);
   }
 
-  // ---- Goals / Progress ----
+  // ---- Roadmap / Dream Engine ----
+
+  /// True when the current roadmap's dream still matches the active dream.
+  bool get roadmapMatchesDream =>
+      _roadmap != null && _roadmap!.dreamId == _dream?.id;
+
+  /// Runs the Dream Engine to build (and persist) the user's roadmap, then
+  /// computes the supporting skills and education pathways.
+  Future<DreamPlan> buildRoadmap() async {
+    final dream = _dream;
+    if (dream == null) {
+      throw StateError('No dream to build a roadmap for yet.');
+    }
+    final plan = await _dreamEngine.generateRoadmap(dream, _profile);
+    _plan = plan;
+    _roadmap = await _roadmapRepository.saveRoadmap(plan.roadmap);
+    notifyListeners();
+    return plan;
+  }
+
+  /// Builds a fresh roadmap, replacing any previous one. The caller is
+  /// responsible for confirming with the user, since completed progress may be
+  /// lost (see [regenerateRoadmap]).
+  Future<DreamPlan> regenerateRoadmap() async {
+    await _roadmapRepository.clearRoadmap();
+    _roadmap = null;
+    _plan = null;
+    return buildRoadmap();
+  }
+
+  // ---- Roadmap progress ----
+
+  int get totalSteps => _roadmap?.totalSteps ?? 0;
+
+  int get completedSteps => _roadmap?.completedSteps ?? 0;
+
+  /// Progress percentage (0–100) derived from completed steps on the roadmap.
+  /// Never hardcoded.
+  double get progressPercent {
+    if (_roadmap == null) return 0;
+    return _roadmap!.progressPercent;
+  }
+
+  List<RoadmapStep> get completedStepsList =>
+      _roadmap?.completedStepsList ?? const [];
+
+  List<RoadmapStep> get upcomingStepsList =>
+      _roadmap?.upcomingStepsList ?? const [];
+
+  /// The single current (next incomplete) roadmap step, or null when finished.
+  RoadmapStep? get currentStep => _roadmap?.currentStep;
+
+  /// Toggles a roadmap step's completion. Completing a step automatically
+  /// unlocks (marks as current) the next step, updating progress everywhere
+  /// without requiring a restart.
+  Future<void> toggleStep(RoadmapStep step) async {
+    final roadmap = _roadmap;
+    if (roadmap == null) return;
+
+    final now = DateTime.now();
+    final index = roadmap.steps.indexWhere((s) => s.id == step.id);
+    if (index < 0) return;
+
+    final newCompleted = !step.isCompleted;
+    final updated = step.copyWith(
+      isCompleted: newCompleted,
+      completedAt: newCompleted ? now : null,
+      isCurrent: !newCompleted,
+    );
+    roadmap.steps[index] = updated;
+
+    // Recompute the "current" flag: exactly one step is current. It is the
+    // oldest incomplete step.
+    roadmap.steps.sort((a, b) => a.order.compareTo(b.order));
+    RoadmapStep? nextCurrent;
+    for (final s in roadmap.steps) {
+      if (!s.isCompleted) {
+        nextCurrent = s;
+        break;
+      }
+    }
+    bool isCurrentForStep(RoadmapStep s) => s.id == nextCurrent?.id;
+    final finalized = roadmap.steps.map((s) {
+      final shouldCurrent = isCurrentForStep(s);
+      return s.isCurrent == shouldCurrent ? s : s.copyWith(isCurrent: shouldCurrent);
+    }).toList();
+    roadmap.steps = finalized;
+    roadmap.updatedAt = now;
+
+    _roadmap = await _roadmapRepository.saveRoadmap(roadmap);
+    notifyListeners();
+  }
+
+  // ---- Next action / guidance ----
+
+  /// Identifies the user's concise next action, based on the current roadmap
+  /// state (their current step). Returns null when there is no roadmap or it is
+  /// complete.
+  String? getNextAction() {
+    final step = currentStep;
+    if (step == null) return null;
+    return _actionFor(step);
+  }
+
+  String _actionFor(RoadmapStep step) {
+    // A concise, actionable form of the current step.
+    final title = step.title.toLowerCase();
+    if (title.contains('understand') ||
+        title.contains('explore') ||
+        title.contains('research') ||
+        title.contains('clarify') ||
+        title.contains('define')) {
+      return 'Research and understand: ${step.title}';
+    }
+    if (title.contains('learn') || title.contains('foundation') || title.contains('build')) {
+      return 'Start working on: ${step.title}';
+    }
+    if (title.contains('portfolio')) {
+      return 'Create your first portfolio piece';
+    }
+    if (title.contains('intern')) {
+      return 'Find a relevant internship';
+    }
+    if (title.contains('application') || title.contains('prepare')) {
+      return 'Prepare your application or CV';
+    }
+    if (title.contains('competition')) {
+      return 'Find a relevant competition';
+    }
+    if (title.contains('scholarship') || title.contains('money') || title.contains('fund')) {
+      return 'Research scholarship and funding requirements';
+    }
+    return step.title;
+  }
+
+  // ---- Challenge-aware guidance ----
+
+  /// A short, encouraging guidance message specific to a challenge the user
+  /// faces. Never promises outcomes.
+  String? guidanceFor(DreamChallenge challenge) {
+    switch (challenge) {
+      case DreamChallenge.dontKnowWhereToStart:
+        return 'Start here. You don\'t need to figure everything out today. '
+            'Your first step is on your path below.';
+      case DreamChallenge.needMoney:
+        return 'Funding will matter for your journey. We\'ll help you discover '
+            'scholarships, funding opportunities and affordable education '
+            'pathways.';
+      case DreamChallenge.needSkills:
+        return 'Building skills takes time and practice. Your path prioritizes '
+            'skill-building steps to get you started.';
+      case DreamChallenge.needEducation:
+        return 'Education can open doors. Your path includes education '
+            'pathways to explore.';
+      case DreamChallenge.needExperience:
+        return 'Experience builds confidence. Your path includes hands-on '
+            'steps to gain it.';
+      case DreamChallenge.dontKnowOpportunities:
+        return 'Opportunities exist for people at every stage. We\'ll surface '
+            'relevant ones for you.';
+      case DreamChallenge.needMentorship:
+        return 'Mentors can help you move faster. Connecting with people is a '
+            'step on your path.';
+      case DreamChallenge.noConnections:
+        return 'Connections can help. We\'ll help you discover mentors, '
+            'communities and opportunities.';
+      case DreamChallenge.needConfidence:
+        return 'Confidence grows with small wins. Completing your first step '
+            'is a great start.';
+      case DreamChallenge.unsureCareer:
+        return 'It\'s okay not to have it all figured out. Explore early, and '
+            'your path can change as you learn more.';
+      case DreamChallenge.other:
+        return 'Your path can change as you learn more. Take it one step at a '
+            'time.';
+    }
+  }
+
+  // ---- Goals (legacy, retained for compatibility) ----
 
   int get totalMilestones => _goals.length;
 
   int get completedMilestones => _goals.where((g) => g.isCompleted).length;
-
-  /// Progress percentage (0–100), derived from completed milestones. Never
-  /// hardcoded.
-  double get progressPercent {
-    if (_goals.isEmpty) return 0;
-    return (completedMilestones / _goals.length) * 100;
-  }
 
   List<Goal> get completedGoals =>
       _goals.where((g) => g.isCompleted).toList();
@@ -254,7 +383,6 @@ class AppController extends ChangeNotifier {
   List<Goal> get upcomingGoals =>
       _goals.where((g) => !g.isCompleted).toList();
 
-  /// The oldest incomplete milestone, if any.
   Goal? get currentMilestone {
     for (final goal in _goals) {
       if (!goal.isCompleted) return goal;
@@ -302,60 +430,39 @@ class AppController extends ChangeNotifier {
     return list;
   }
 
-  // ---- Recommended next step (simple local rule, NOT AI) ----
+  // ---- Recommended next step (kept for compatibility with any remaining
+  //      goal-based callers). ----
 
-  /// A simple, category-based recommendation for the user's next step.
-  ///
-  /// This is a local heuristic so the Home screen has real content; it will be
-  /// replaced by the Dream Engine in a later batch. It never claims to be AI.
   ({String title, String reason, String action})? nextStep() {
     final dream = _dream;
     if (dream == null) return null;
-
-    final incomplete = currentMilestone;
-    if (incomplete != null) {
+    final action = getNextAction();
+    if (action != null) {
       return (
-        title: incomplete.title,
-        reason: 'This is your next milestone on the path to "${dream.title}".',
-        action: 'View My Path',
+        title: action,
+        reason: 'This is your next step on the path to "${dream.title}".',
+        action: 'Continue Journey',
       );
     }
-
-    // Fallback category-based hint.
-    final category = dream.category;
-    if (category == null) return null;
-    switch (category) {
-      case DreamCategory.technology:
-      case DreamCategory.science:
-      case DreamCategory.engineering:
-        return (
-          title: 'Strengthen your mathematics foundation',
-          reason:
-              'Strong mathematics can be useful for your ${category.label.toLowerCase()} pathway.',
-          action: 'Explore Resources',
-        );
-      case DreamCategory.business:
-      case DreamCategory.finance:
-        return (
-          title: 'Learn the basics of business and finance',
-          reason:
-              'Foundational business knowledge supports nearly every career path.',
-          action: 'Explore Resources',
-        );
-      case DreamCategory.medicineHealth:
-        return (
-          title: 'Explore health science fundamentals',
-          reason:
-              'Understanding biology and health basics lays a strong base for medicine.',
-          action: 'Explore Resources',
-        );
-      default:
-        return (
-          title: 'Research your dream career',
-          reason:
-              'Learning what the field involves helps you take a confident first step.',
-          action: 'Explore Resources',
-        );
+    final step = currentStep;
+    if (step != null) {
+      return (
+        title: step.title,
+        reason: 'Your journey continues with your current step.',
+        action: 'Continue Journey',
+      );
     }
+    if (!hasRoadmap) {
+      return (
+        title: 'Build your path',
+        reason: 'Turn your ambition into achievable steps.',
+        action: 'Build My Path',
+      );
+    }
+    return (
+      title: 'Review your journey',
+      reason: 'You\'ve completed your current roadmap. Well done.',
+      action: 'View My Path',
+    );
   }
 }

@@ -105,8 +105,9 @@ class ProfileScreen extends StatelessWidget {
           _ProfileMenuTile(
             icon: Icons.trending_up_outlined,
             title: AppStrings.myProgress,
-            trailing:
-                '${controller.completedMilestones}/${controller.totalMilestones}',
+            trailing: controller.hasRoadmap
+                ? '${controller.completedSteps}/${controller.totalSteps}'
+                : AppStrings.notSet,
             onTap: () => onOpenTab(3),
           ),
           const SizedBox(height: AppConstants.spacingXL),

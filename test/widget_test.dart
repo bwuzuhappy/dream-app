@@ -5,9 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dream_app/app.dart';
 import 'package:dream_app/core/constants/app_strings.dart';
 import 'package:dream_app/core/state/app_controller.dart';
-import 'package:dream_app/core/widgets/goal_card.dart';
+import 'package:dream_app/core/state/app_scope.dart';
 import 'package:dream_app/models/enums.dart';
 import 'package:dream_app/repositories/dream_repository.dart';
+import 'package:dream_app/repositories/roadmap_repository.dart';
 import 'package:dream_app/services/local_storage_service.dart';
 
 /// Builds a clean AppController backed by throwaway in-memory storage.
@@ -15,7 +16,10 @@ Future<AppController> _newController() async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final storage = LocalStorageService(prefs);
-  final controller = AppController(LocalDreamRepository(storage));
+  final controller = AppController(
+    LocalDreamRepository(storage),
+    roadmapRepository: LocalRoadmapRepository(storage),
+  );
   await controller.load();
   return controller;
 }
@@ -30,7 +34,8 @@ Future<void> _pumpApp(WidgetTester tester, AppController controller) async {
   await tester.pumpAndSettle();
 }
 
-/// Drives the 4-screen onboarding flow: Welcome → Profile → Dream → Complete.
+/// Drives the 4-screen onboarding flow: Welcome → Profile → Dream → Complete,
+/// then builds the roadmap.
 Future<void> _completeOnboarding(WidgetTester tester) async {
   // Welcome → Profile.
   await tester.tap(find.text(AppStrings.startMyJourney));
@@ -65,9 +70,14 @@ Future<void> _completeOnboarding(WidgetTester tester) async {
   await tester.tap(find.text(AppStrings.done));
   await tester.pumpAndSettle();
 
-  // Dream setup → Complete → Main app.
+  // Dream setup → Complete.
   expect(find.text(AppStrings.completeTitle), findsOneWidget);
   await tester.tap(find.text(AppStrings.buildMyPath));
+  await tester.pumpAndSettle();
+
+  // Build the roadmap so the main app has a path.
+  final controller = AppScope.of(tester.element(find.text('My Dream')));
+  await controller.buildRoadmap();
   await tester.pumpAndSettle();
 }
 
@@ -119,30 +129,52 @@ void main() {
     expect(find.text(AppStrings.comingSoon), findsNWidgets(2));
   });
 
-  testWidgets('Roadmap is seeded and progress derives from milestones', (
+  testWidgets('Roadmap progress derives from completed steps', (
     WidgetTester tester,
   ) async {
     final controller = await _newController();
     await _pumpApp(tester, controller);
     await _completeOnboarding(tester);
 
-    expect(controller.totalMilestones, 8);
-    expect(controller.progressPercent, 12.5);
+    expect(controller.totalSteps, 9); // technology template
+    expect(controller.progressPercent, 0);
 
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
-    expect(find.text('1 of 8 milestones completed'), findsOneWidget);
+    expect(find.text('0 of 9 steps completed'), findsOneWidget);
 
-    // Toggle the first upcoming milestone.
-    await tester.tap(
-      find.widgetWithText(GoalCard, 'Build the right skills'),
-    );
+    // Complete the first (current) step from the Progress screen.
+    final first = controller.currentStep;
+    expect(first, isNotNull);
+    await controller.toggleStep(first!);
     await tester.pumpAndSettle();
-    expect(controller.progressPercent, 25);
-    expect(controller.completedMilestones, 2);
+
+    expect(controller.completedSteps, 1);
+    expect(controller.progressPercent, (1 / 9) * 100);
+    expect(controller.currentStep, isNotNull);
+    expect(controller.currentStep!.order, 1);
   });
 
-  testWidgets('My Dream tab shows the ambition and its roadmap', (
+  testWidgets('Completing a step unlocks the next step', (
+    WidgetTester tester,
+  ) async {
+    final controller = await _newController();
+    await _pumpApp(tester, controller);
+    await _completeOnboarding(tester);
+
+    final step0 = controller.roadmap!.steps[0];
+    final step1 = controller.roadmap!.steps[1];
+    expect(step0.isCurrent, isTrue);
+    expect(step1.isCurrent, isFalse);
+
+    await controller.toggleStep(step0);
+    final unlockedStep1 = controller.roadmap!.steps[1];
+    expect(controller.roadmap!.steps[0].isCompleted, isTrue);
+    expect(unlockedStep1.isCurrent, isTrue);
+    expect(controller.currentStep!.id, step1.id);
+  });
+
+  testWidgets('My Dream tab shows the ambition and its path', (
     WidgetTester tester,
   ) async {
     final controller = await _newController();
@@ -152,8 +184,9 @@ void main() {
     await tester.tap(find.text('My Dream'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Become a software engineer'), findsOneWidget);
-    expect(find.text('Understand your goal'), findsOneWidget);
+    expect(find.textContaining('Become a software engineer'), findsWidgets);
+    expect(find.text(AppStrings.yourPath), findsOneWidget);
+    expect(find.text(AppStrings.viewFullRoadmap), findsOneWidget);
   });
 
   testWidgets('Opportunities can be searched and filtered', (
@@ -182,12 +215,15 @@ void main() {
     expect(find.text('Career Mentorship'), findsNothing);
   });
 
-  test('Profile, dream and goals persist across a controller restart', () async {
+  test('Profile, dream and roadmap persist across a controller restart', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final storage = LocalStorageService(prefs);
 
-    final first = AppController(LocalDreamRepository(storage));
+    final first = AppController(
+      LocalDreamRepository(storage),
+      roadmapRepository: LocalRoadmapRepository(storage),
+    );
     await first.load();
     await first.updateProfile(
       firstName: 'Amani',
@@ -202,9 +238,16 @@ void main() {
       challenges: const [DreamChallenge.needEducation],
     );
     await first.completeOnboarding();
+    await first.buildRoadmap();
+    // Complete the first step so state persists.
+    final firstStep = first.currentStep;
+    await first.toggleStep(firstStep!);
 
     // Simulate a fresh app launch using the same backing storage.
-    final second = AppController(LocalDreamRepository(storage));
+    final second = AppController(
+      LocalDreamRepository(storage),
+      roadmapRepository: LocalRoadmapRepository(storage),
+    );
     await second.load();
 
     expect(second.isOnboarded, isTrue);
@@ -214,7 +257,9 @@ void main() {
     expect(second.dream?.category, DreamCategory.medicineHealth);
     expect(second.dream?.currentStage, CurrentStage.exploring);
     expect(second.dream?.challenges, [DreamChallenge.needEducation]);
-    expect(second.totalMilestones, 8);
-    expect(second.completedMilestones, 1);
+    expect(second.roadmap, isNotNull);
+    expect(second.totalSteps, first.totalSteps);
+    expect(second.completedSteps, 1);
+    expect(second.currentStep, isNotNull);
   });
 }

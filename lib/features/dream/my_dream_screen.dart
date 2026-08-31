@@ -3,16 +3,19 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/navigation/app_transitions.dart';
 import '../../core/state/app_scope.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
-import '../../core/widgets/app_text_field.dart';
-import '../../core/widgets/goal_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../models/dream.dart';
-import '../../models/enums.dart';
+import '../roadmap/roadmap_screen.dart';
+import '../roadmap/widgets/skill_chip.dart';
+import 'dream_engine_screen.dart';
+import 'edit_dream_screen.dart';
 
-/// My Dream tab: the stored ambition in detail + the roadmap.
+/// My Dream tab: the stored ambition in detail, roadmap progress, skills and
+/// education pathways.
 class MyDreamScreen extends StatelessWidget {
   const MyDreamScreen({super.key});
 
@@ -20,7 +23,7 @@ class MyDreamScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = AppScope.of(context);
     final dream = controller.dream;
-    final goals = controller.goals;
+    final hasRoadmap = controller.hasRoadmap;
 
     return SafeArea(
       child: ListView(
@@ -35,19 +38,38 @@ class MyDreamScreen extends StatelessWidget {
               onEdit: () => _showEditSheet(context),
             ),
             const SizedBox(height: AppConstants.spacingXL),
-            SectionHeader(
-              title: AppStrings.yourPath,
-              actionText: goals.length.toString(),
-            ),
-            const SizedBox(height: AppConstants.spacingM),
-            for (final goal in goals)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppConstants.spacingM),
-                child: GoalCard(
-                  goal: goal,
-                  onToggle: () => controller.toggleGoal(goal),
+            if (hasRoadmap) ...[
+              _PathSection(
+                onOpen: () => Navigator.of(context).push(
+                  appPageRoute(const RoadmapScreen()),
                 ),
               ),
+              const SizedBox(height: AppConstants.spacingXL),
+            ] else ...[
+              _BuildPathCard(
+                onBuild: () => Navigator.of(context).push(
+                  appPageRoute(const DreamEngineScreen()),
+                ),
+              ),
+              const SizedBox(height: AppConstants.spacingXL),
+            ],
+            if (controller.suggestedSkills.isNotEmpty) ...[
+              SectionHeader(title: AppStrings.skillsYoullNeed),
+              const SizedBox(height: AppConstants.spacingM),
+              Wrap(
+                spacing: AppConstants.spacingS,
+                runSpacing: AppConstants.spacingS,
+                children: controller.suggestedSkills
+                    .map(
+                      (s) => SkillChip(
+                        label: s.name,
+                        importance: s.importance,
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: AppConstants.spacingXL),
+            ],
           ],
           const SizedBox(height: AppConstants.spacingXL),
         ],
@@ -64,7 +86,7 @@ class MyDreamScreen extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (_) => const _EditDreamSheet(),
+      builder: (_) => const EditDreamScreen(),
     );
   }
 }
@@ -118,7 +140,7 @@ class _DreamCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  dream.title,
+                  '${dream.category?.emoji ?? ''}  ${dream.title}'.trim(),
                   style: textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -155,10 +177,11 @@ class _DreamCard extends StatelessWidget {
           ),
           if (dream.challenges.isNotEmpty) ...[
             const SizedBox(height: AppConstants.spacingM),
-            _FactRow(
-              icon: Icons.help_outline,
-              label: AppStrings.mainChallenges,
-              value: '',
+            Text(
+              AppStrings.mainChallenges,
+              style: textTheme.labelMedium?.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: AppConstants.spacingS),
             Wrap(
@@ -235,128 +258,99 @@ class _FactRow extends StatelessWidget {
   }
 }
 
-class _EditDreamSheet extends StatefulWidget {
-  const _EditDreamSheet();
+/// The "Your Path" section showing roadmap progress and a button into the full
+/// roadmap.
+class _PathSection extends StatelessWidget {
+  const _PathSection({required this.onOpen});
 
-  @override
-  State<_EditDreamSheet> createState() => _EditDreamSheetState();
-}
-
-class _EditDreamSheetState extends State<_EditDreamSheet> {
-  late final TextEditingController _titleController;
-  DreamCategory? _category;
-  CurrentStage? _stage;
-  Set<DreamChallenge> _challenges = {};
-  bool _saving = false;
-  bool _initialized = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_initialized) return;
-    _initialized = true;
-    final controller = AppScope.of(context);
-    final dream = controller.dream;
-    _titleController = TextEditingController(text: dream?.title ?? '');
-    _category = dream?.category;
-    _stage = dream?.currentStage;
-    _challenges = {...?dream?.challenges};
-  }
-
-  @override
-  void dispose() {
-    _titleController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final title = _titleController.text.trim();
-    if (title.isEmpty) return;
-    setState(() => _saving = true);
-    final controller = AppScope.of(context);
-    await controller.updateDream(
-      title: title,
-      category: _category,
-      currentStage: _stage,
-      challenges: _challenges.toList(),
-    );
-    if (mounted) Navigator.of(context).pop();
-  }
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        left: AppConstants.screenPaddingH,
-        right: AppConstants.screenPaddingH,
-        bottom: MediaQuery.viewInsetsOf(context).bottom + AppConstants.spacingXL,
-        top: AppConstants.spacingXL,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              AppStrings.editDream,
-              style: Theme.of(context).textTheme.titleLarge,
+    final controller = AppScope.of(context);
+    final roadmap = controller.roadmap;
+    if (roadmap == null) return const SizedBox.shrink();
+
+    final percent = roadmap.progressPercent.round();
+    return AppCard(
+      padding: const EdgeInsets.all(AppConstants.spacingXL),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                AppStrings.yourPath,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              Text(
+                '$percent%',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.spacingS),
+          Text(
+            '${roadmap.completedSteps} / ${roadmap.totalSteps} complete',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
             ),
-            const SizedBox(height: AppConstants.spacingL),
-            AppTextField(
-              controller: _titleController,
-              label: AppStrings.dreamInputLabel,
-              hint: AppStrings.dreamInputHint,
-              prefixIcon: Icons.flag_outlined,
-            ),
-            const SizedBox(height: AppConstants.spacingXL),
-            _chipLabel(context, AppStrings.dreamCategoryTitle),
-            Wrap(
-              spacing: AppConstants.spacingS,
-              runSpacing: AppConstants.spacingS,
-              children: DreamCategory.values
-                  .map((c) => ChoiceChip(
-                        label: Text('${c.emoji} ${c.label}'),
-                        selected: _category == c,
-                        showCheckmark: false,
-                        onSelected: (_) => setState(() => _category = c),
-                      ))
-                  .toList(),
-            ),
-            const SizedBox(height: AppConstants.spacingXL),
-            _chipLabel(context, AppStrings.dreamChallengeTitle),
-            Wrap(
-              spacing: AppConstants.spacingS,
-              runSpacing: AppConstants.spacingS,
-              children: DreamChallenge.values
-                  .map((c) => ChoiceChip(
-                        label: Text(c.label),
-                        selected: _challenges.contains(c),
-                        showCheckmark: false,
-                        onSelected: (_) => setState(() {
-                          if (!_challenges.remove(c)) _challenges.add(c);
-                        }),
-                      ))
-                  .toList(),
-            ),
-            const SizedBox(height: AppConstants.spacingXXL),
-            AppButton(
-              label: AppStrings.save,
-              icon: Icons.check,
-              loading: _saving,
-              onPressed: _save,
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: AppConstants.spacingM),
+          // Simple linear progress
+          LinearProgressIndicator(
+            value: roadmap.progressPercent / 100,
+            backgroundColor: Colors.white.withValues(alpha: 0.08),
+            valueColor: const AlwaysStoppedAnimation(AppColors.primary),
+            minHeight: 8,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          const SizedBox(height: AppConstants.spacingL),
+          AppButton(
+            label: AppStrings.viewFullRoadmap,
+            icon: Icons.route,
+            onPressed: onOpen,
+          ),
+        ],
       ),
     );
   }
+}
 
-  Widget _chipLabel(BuildContext context, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppConstants.spacingM),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.titleMedium,
+class _BuildPathCard extends StatelessWidget {
+  const _BuildPathCard({required this.onBuild});
+
+  final VoidCallback onBuild;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.all(AppConstants.spacingXL),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            AppStrings.readyToBuildPath,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: AppConstants.spacingS),
+          Text(
+            AppStrings.noRoadmapBody,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppConstants.spacingL),
+          AppButton(
+            label: AppStrings.buildMyPath,
+            icon: Icons.rocket_launch,
+            onPressed: onBuild,
+          ),
+        ],
       ),
     );
   }

@@ -3,14 +3,19 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/navigation/app_transitions.dart';
 import '../../core/state/app_scope.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/dream_header.dart';
 import '../../core/widgets/opportunity_card.dart';
-import '../../core/widgets/progress_bar.dart';
 import '../../core/widgets/section_header.dart';
+import '../dream/dream_engine_screen.dart';
+import '../roadmap/roadmap_screen.dart';
+import '../roadmap/widgets/next_step_card.dart';
+import '../roadmap/widgets/roadmap_progress.dart';
 
-/// Home tab: the user's dream, next step, journey preview and opportunities.
+/// Home tab: greeting, the user's dream, next step, journey progress and
+/// opportunities.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.onOpenTab});
 
@@ -21,7 +26,9 @@ class HomeScreen extends StatelessWidget {
     final controller = AppScope.of(context);
     final profile = controller.profile;
     final dream = controller.dream;
-    final nextStep = controller.nextStep();
+    final hasRoadmap = controller.hasRoadmap;
+    final currentStep = controller.currentStep;
+    final nextAction = controller.getNextAction();
 
     return SafeArea(
       child: ListView(
@@ -38,18 +45,33 @@ class HomeScreen extends StatelessWidget {
               dreamTitle: dream.title,
               eyebrow: AppStrings.yourDream,
               actionLabel: AppStrings.viewMyPath,
-              onAction: () => onOpenTab(1),
+              onAction: () => _openRoadmap(context),
             ),
           const SizedBox(height: AppConstants.spacingXL),
-          if (nextStep != null) ...[
-            _NextStepCard(nextStep: nextStep, onOpen: () => onOpenTab(1)),
+          if (hasRoadmap && currentStep != null) ...[
+            NextStepCard(
+              title: nextAction ?? currentStep.title,
+              description:
+                  'Complete this step to move forward on your path to '
+                  '"${dream?.title}".',
+              onAction: () => _openRoadmap(context),
+              actionLabel: AppStrings.continueJourney,
+            ),
+            const SizedBox(height: AppConstants.spacingXL),
+          ] else if (!hasRoadmap) ...[
+            _ReadyToBuildCard(
+              onBuild: () => Navigator.of(context).push(
+                appPageRoute(const DreamEngineScreen()),
+              ),
+            ),
             const SizedBox(height: AppConstants.spacingXL),
           ],
-          _JourneyPreviewCard(
-            completed: controller.completedMilestones,
-            total: controller.totalMilestones,
-            onOpen: () => onOpenTab(3),
-          ),
+          if (hasRoadmap) ...[
+            RoadmapProgress(
+              roadmap: controller.roadmap!,
+              onOpen: () => _openRoadmap(context),
+            ),
+          ],
           if (controller.opportunities.isNotEmpty) ...[
             const SizedBox(height: AppConstants.spacingXL),
             SectionHeader(
@@ -73,6 +95,12 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
+  void _openRoadmap(BuildContext context) {
+    final controller = AppScope.of(context);
+    if (!controller.hasRoadmap) return;
+    Navigator.of(context).push(appPageRoute(const RoadmapScreen()));
+  }
+
   String _greeting(String? firstName) {
     final hour = DateTime.now().hour;
     final base = hour < 12
@@ -85,11 +113,10 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _NextStepCard extends StatelessWidget {
-  const _NextStepCard({required this.nextStep, required this.onOpen});
+class _ReadyToBuildCard extends StatelessWidget {
+  const _ReadyToBuildCard({required this.onBuild});
 
-  final ({String title, String reason, String action}) nextStep;
-  final VoidCallback onOpen;
+  final VoidCallback onBuild;
 
   @override
   Widget build(BuildContext context) {
@@ -98,114 +125,28 @@ class _NextStepCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.touch_app_outlined,
-                    color: AppColors.primary, size: 20),
-              ),
-              const SizedBox(width: AppConstants.spacingM),
-              Text(
-                AppStrings.yourNextStep,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ],
-          ),
-          const SizedBox(height: AppConstants.spacingL),
           Text(
-            nextStep.title,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: AppColors.onBackground,
-            ),
+            AppStrings.readyToBuildPath,
+            style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: AppConstants.spacingS),
           Text(
-            nextStep.reason,
+            AppStrings.noRoadmapBody,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: AppColors.textSecondary,
             ),
           ),
           const SizedBox(height: AppConstants.spacingL),
-          TextButton.icon(
-            onPressed: onOpen,
-            icon: const Icon(Icons.arrow_forward),
-            label: Text(nextStep.action),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _JourneyPreviewCard extends StatelessWidget {
-  const _JourneyPreviewCard({
-    required this.completed,
-    required this.total,
-    required this.onOpen,
-  });
-
-  final int completed;
-  final int total;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(AppConstants.spacingXL),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                AppStrings.yourJourney,
-                style: Theme.of(context).textTheme.titleMedium,
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: onBuild,
+              icon: const Icon(Icons.rocket_launch),
+              label: const Text(AppStrings.buildMyPath),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(48, 52),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppConstants.spacingM,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: Text(
-                  '$completed/$total',
-                  style: const TextStyle(
-                    color: AppColors.success,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppConstants.spacingL),
-          ProgressBar(
-            progress: total == 0 ? 0 : completed / total,
-          ),
-          const SizedBox(height: AppConstants.spacingL),
-          Text(
-            total == 0
-                ? AppStrings.journeyStartsHere
-                : '$completed ${AppStrings.milestonesComplete}',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: AppColors.textSecondary,
             ),
-          ),
-          const SizedBox(height: AppConstants.spacingM),
-          TextButton.icon(
-            onPressed: onOpen,
-            icon: const Icon(Icons.route),
-            label: const Text(AppStrings.viewRoadmap),
           ),
         ],
       ),

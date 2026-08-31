@@ -131,4 +131,43 @@ class AppStrings {
   static const String guidanceMessage =
       'We help you find the path, discover opportunities and build the skills. '
       'Your journey stays in your hands.';
+
+  // Dream Engine / Roadmap
+  static const String buildYourPath = 'Build My Path';
+  static const String letsBuildYourPath = 'Let\'s build your path.';
+  static const String letsBuildBody =
+      'We\'ll turn your ambition into a series of achievable steps.';
+  static const String loadingUnderstand =
+      'Understanding your goal...';
+  static const String loadingFindSteps = 'Finding the important steps...';
+  static const String loadingBuildPath = 'Building your pathway...';
+  static const String yourDreamPath = 'Your Dream Path';
+  static const String yourJourneyLabel = 'Your journey';
+  static const String startStep = 'Start Step';
+  static const String markComplete = 'Mark Complete';
+  static const String completedBadge = 'Completed';
+  static const String stepLabel = 'Step';
+  static const String whyItMatters = 'Why it matters';
+  static const String whatToWorkOn = 'What to work on';
+  static const String suggestedOutcome = 'Suggested outcome';
+  static const String skillsYoullNeed = 'Skills you\'ll need';
+  static const String educationPathways = 'Education Pathways';
+  static const String exploreCommonPathways = 'Explore common pathways';
+  static const String viewFullRoadmap = 'View Full Roadmap';
+  static const String regeneratePath = 'Regenerate Path';
+  static const String regenerateTitle = 'Create a new pathway?';
+  static const String regenerateBody =
+      'Your current roadmap will be replaced. Completed progress may be lost.';
+  static const String keepCurrent = 'Keep current roadmap';
+  static const String rebuildRoadmap = 'Rebuild roadmap';
+  static const String continueJourney = 'Continue Journey';
+  static const String dreamHasChangedTitle = 'Your dream has changed.';
+  static const String dreamHasChangedBody =
+      'Would you like to rebuild your roadmap?';
+  static const String readyToBuildPath = 'Ready to build your path?';
+  static const String noRoadmapBody =
+      'Let\'s turn your ambition into achievable steps.';
+  static const String possiblePathwayNote =
+      'This is a possible pathway. Your path can change as you learn more.';
+  static const String close = 'Close';
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../features/home/home_screen.dart';
-import '../features/my_dream/my_dream_screen.dart';
+import '../features/dream/my_dream_screen.dart';
 import '../features/opportunities/opportunities_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/progress/progress_screen.dart';

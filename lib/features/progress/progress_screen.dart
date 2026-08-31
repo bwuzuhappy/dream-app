@@ -3,23 +3,28 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_strings.dart';
-import '../../core/state/app_controller.dart';
+import '../../core/navigation/app_transitions.dart';
 import '../../core/state/app_scope.dart';
+import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
-import '../../core/widgets/goal_card.dart';
 import '../../core/widgets/progress_bar.dart';
 import '../../core/widgets/section_header.dart';
+import '../dream/dream_engine_screen.dart';
+import '../roadmap/roadmap_step_detail_screen.dart';
+import '../roadmap/widgets/skill_chip.dart';
 
-/// Progress tab: overall progress, the current milestone and the roadmap.
+/// Progress tab: overall progress, current step, completed and upcoming steps,
+/// plus guidance for challenges.
 class ProgressScreen extends StatelessWidget {
   const ProgressScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final controller = AppScope.of(context);
-    final completed = controller.completedGoals;
-    final upcoming = controller.upcomingGoals;
-    final current = controller.currentMilestone;
+    final hasRoadmap = controller.hasRoadmap;
+    final completed = controller.completedStepsList;
+    final upcoming = controller.upcomingStepsList;
+    final current = controller.currentStep;
 
     return SafeArea(
       child: ListView(
@@ -33,50 +38,79 @@ class ProgressScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppConstants.spacingL),
-          _OverallCard(controller: controller),
-          const SizedBox(height: AppConstants.spacingXL),
-          if (current != null) ...[
-            _CurrentMilestoneCard(milestone: current.title),
+          if (!hasRoadmap)
+            _NoRoadmapCard(
+              onBuild: () => Navigator.of(context).push(
+                appPageRoute(const DreamEngineScreen()),
+              ),
+            )
+          else ...[
+            _OverallCard(
+              percent: controller.progressPercent.round(),
+              completed: controller.completedSteps,
+              total: controller.totalSteps,
+              fraction: controller.progressPercent / 100,
+            ),
             const SizedBox(height: AppConstants.spacingXL),
+            if (current != null) ...[
+              _CurrentStepCard(stepTitle: current.title),
+              const SizedBox(height: AppConstants.spacingXL),
+            ],
+            SectionHeader(
+              title: AppStrings.completed,
+              actionText: '${controller.completedSteps}',
+            ),
+            const SizedBox(height: AppConstants.spacingM),
+            if (completed.isEmpty)
+              _EmptyRow(text: AppStrings.progressEmptyBody)
+            else
+              for (final step in completed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppConstants.spacingM),
+                  child: _StepListTile(
+                    title: step.title,
+                    completed: true,
+                  ),
+                ),
+            const SizedBox(height: AppConstants.spacingXL),
+            SectionHeader(
+              title: AppStrings.upcoming,
+              actionText: '${controller.upcomingStepsList.length}',
+            ),
+            const SizedBox(height: AppConstants.spacingM),
+            if (upcoming.isEmpty)
+              _EmptyRow(text: AppStrings.allDone)
+            else
+              for (final step in upcoming)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppConstants.spacingM),
+                  child: _StepListTile(
+                    title: step.title,
+                    completed: false,
+                    current: step.isCurrent,
+                    onTap: () => Navigator.of(context).push(
+                      appPageRoute(RoadmapStepDetailScreen(step: step)),
+                    ),
+                  ),
+                ),
+            if (controller.suggestedSkills.isNotEmpty) ...[
+              const SizedBox(height: AppConstants.spacingXL),
+              SectionHeader(title: AppStrings.skillsToBuild),
+              const SizedBox(height: AppConstants.spacingM),
+              Wrap(
+                spacing: AppConstants.spacingS,
+                runSpacing: AppConstants.spacingS,
+                children: controller.suggestedSkills
+                    .map((s) => SkillChip(label: s.name, importance: s.importance))
+                    .toList(),
+              ),
+            ],
           ],
-          SectionHeader(
-            title: AppStrings.completed,
-            actionText: '${controller.completedMilestones}',
-          ),
-          const SizedBox(height: AppConstants.spacingM),
-          if (completed.isEmpty)
-            _EmptyRow(text: AppStrings.progressEmptyBody)
-          else
-            for (final goal in completed)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppConstants.spacingM),
-                child: GoalCard(
-                  goal: goal,
-                  onToggle: () => controller.toggleGoal(goal),
-                ),
-              ),
           const SizedBox(height: AppConstants.spacingXL),
-          SectionHeader(
-            title: AppStrings.upcoming,
-            actionText: '${controller.upcomingGoals.length}',
-          ),
-          const SizedBox(height: AppConstants.spacingM),
-          if (upcoming.isEmpty)
-            _EmptyRow(text: AppStrings.allDone)
-          else
-            for (final goal in upcoming)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppConstants.spacingM),
-                child: GoalCard(
-                  goal: goal,
-                  onToggle: () => controller.toggleGoal(goal),
-                ),
-              ),
-          const SizedBox(height: AppConstants.spacingL),
           AppCard(
             padding: const EdgeInsets.all(AppConstants.spacingXL),
             child: Text(
-              AppStrings.guidanceMessage,
+              AppStrings.possiblePathwayNote,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: AppColors.textSecondary,
                 height: 1.4,
@@ -90,15 +124,56 @@ class ProgressScreen extends StatelessWidget {
   }
 }
 
-class _OverallCard extends StatelessWidget {
-  const _OverallCard({required this.controller});
+class _NoRoadmapCard extends StatelessWidget {
+  const _NoRoadmapCard({required this.onBuild});
 
-  final AppController controller;
+  final VoidCallback onBuild;
 
   @override
   Widget build(BuildContext context) {
-    final percent = controller.progressPercent.round();
+    return AppCard(
+      padding: const EdgeInsets.all(AppConstants.spacingXL),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            AppStrings.readyToBuildPath,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: AppConstants.spacingS),
+          Text(
+            AppStrings.noRoadmapBody,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppConstants.spacingL),
+          AppButton(
+            label: AppStrings.buildMyPath,
+            icon: Icons.rocket_launch,
+            onPressed: onBuild,
+          ),
+        ],
+      ),
+    );
+  }
+}
 
+class _OverallCard extends StatelessWidget {
+  const _OverallCard({
+    required this.percent,
+    required this.completed,
+    required this.total,
+    required this.fraction,
+  });
+
+  final int percent;
+  final int completed;
+  final int total;
+  final double fraction;
+
+  @override
+  Widget build(BuildContext context) {
     return AppCard(
       padding: const EdgeInsets.all(AppConstants.spacingXL),
       child: Column(
@@ -121,11 +196,10 @@ class _OverallCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppConstants.spacingL),
-          ProgressBar(progress: controller.progressPercent / 100),
+          ProgressBar(progress: fraction),
           const SizedBox(height: AppConstants.spacingL),
           Text(
-            '${controller.completedMilestones} of ${controller.totalMilestones} '
-            '${AppStrings.milestonesComplete}',
+            '$completed of $total steps completed',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: AppColors.textSecondary,
             ),
@@ -136,15 +210,16 @@ class _OverallCard extends StatelessWidget {
   }
 }
 
-class _CurrentMilestoneCard extends StatelessWidget {
-  const _CurrentMilestoneCard({required this.milestone});
+class _CurrentStepCard extends StatelessWidget {
+  const _CurrentStepCard({required this.stepTitle});
 
-  final String milestone;
+  final String stepTitle;
 
   @override
   Widget build(BuildContext context) {
     return AppCard(
       padding: const EdgeInsets.all(AppConstants.spacingXL),
+      color: AppColors.primary.withValues(alpha: 0.10),
       child: Row(
         children: [
           Container(
@@ -162,20 +237,88 @@ class _CurrentMilestoneCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  AppStrings.currentMilestone,
+                  AppStrings.yourNextStep,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: AppColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  milestone,
+                  stepTitle,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _StepListTile extends StatelessWidget {
+  const _StepListTile({
+    required this.title,
+    required this.completed,
+    this.current = false,
+    this.onTap,
+  });
+
+  final String title;
+  final bool completed;
+  final bool current;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppConstants.radiusL),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppConstants.spacingL,
+            vertical: AppConstants.spacingM,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppConstants.radiusL),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                completed
+                    ? Icons.check_circle
+                    : (current
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked),
+                color: completed
+                    ? AppColors.success
+                    : (current ? AppColors.primary : AppColors.textMuted),
+                size: 22,
+              ),
+              const SizedBox(width: AppConstants.spacingL),
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: completed ? AppColors.textMuted : null,
+                    decoration: completed ? TextDecoration.lineThrough : null,
+                    decorationColor: AppColors.textMuted,
+                  ),
+                ),
+              ),
+              if (current)
+                const Icon(Icons.chevron_right,
+                    color: AppColors.primary, size: 20)
+              else if (!completed)
+                Icon(Icons.chevron_right, color: AppColors.textMuted,
+                    size: 20),
+            ],
+          ),
+        ),
       ),
     );
   }

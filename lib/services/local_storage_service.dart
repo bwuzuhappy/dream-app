@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/dream.dart';
 import '../models/goal.dart';
+import '../models/roadmap.dart';
 import '../models/user_profile.dart';
 
 /// Handles local persistence of profile, dream and goal data.
@@ -18,6 +19,7 @@ class LocalStorageService {
   static const String _profileKey = 'profile_v1';
   static const String _dreamKey = 'dream_v1';
   static const String _goalsKey = 'goals_v1';
+  static const String _roadmapKey = 'roadmap_v1';
 
   // ---- Profile ----
 
@@ -73,5 +75,25 @@ class LocalStorageService {
       _goalsKey,
       jsonEncode(goals.map((g) => g.toJson()).toList()),
     );
+  }
+
+  // ---- Roadmap ----
+
+  Future<Roadmap?> loadRoadmap() async {
+    final raw = _prefs.getString(_roadmapKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return Roadmap.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveRoadmap(Roadmap roadmap) async {
+    await _prefs.setString(_roadmapKey, jsonEncode(roadmap.toJson()));
+  }
+
+  Future<void> clearRoadmap() async {
+    await _prefs.remove(_roadmapKey);
   }
 }
