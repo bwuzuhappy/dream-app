@@ -8,6 +8,7 @@ import 'package:dream_app/core/state/app_controller.dart';
 import 'package:dream_app/core/state/app_scope.dart';
 import 'package:dream_app/models/enums.dart';
 import 'package:dream_app/repositories/dream_repository.dart';
+import 'package:dream_app/repositories/learning_repository.dart';
 import 'package:dream_app/repositories/roadmap_repository.dart';
 import 'package:dream_app/services/local_storage_service.dart';
 
@@ -19,6 +20,7 @@ Future<AppController> _newController() async {
   final controller = AppController(
     LocalDreamRepository(storage),
     roadmapRepository: LocalRoadmapRepository(storage),
+    learningRepository: LocalLearningRepository(storage),
   );
   await controller.load();
   return controller;
@@ -223,6 +225,7 @@ void main() {
     final first = AppController(
       LocalDreamRepository(storage),
       roadmapRepository: LocalRoadmapRepository(storage),
+      learningRepository: LocalLearningRepository(storage),
     );
     await first.load();
     await first.updateProfile(
@@ -247,6 +250,7 @@ void main() {
     final second = AppController(
       LocalDreamRepository(storage),
       roadmapRepository: LocalRoadmapRepository(storage),
+      learningRepository: LocalLearningRepository(storage),
     );
     await second.load();
 

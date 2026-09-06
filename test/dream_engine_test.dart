@@ -6,6 +6,7 @@ import 'package:dream_app/models/dream.dart';
 import 'package:dream_app/models/enums.dart';
 import 'package:dream_app/models/user_profile.dart';
 import 'package:dream_app/repositories/dream_repository.dart';
+import 'package:dream_app/repositories/learning_repository.dart';
 import 'package:dream_app/repositories/roadmap_repository.dart';
 import 'package:dream_app/services/dream_engine/local_dream_engine.dart';
 import 'package:dream_app/services/local_storage_service.dart';
@@ -233,6 +234,7 @@ void main() {
       final controller = AppController(
         LocalDreamRepository(storage),
         roadmapRepository: LocalRoadmapRepository(storage),
+        learningRepository: LocalLearningRepository(storage),
       );
       await controller.load();
       expect(controller.getNextAction(), isNull);
@@ -248,6 +250,7 @@ void main() {
       final first = AppController(
         LocalDreamRepository(storage),
         roadmapRepository: LocalRoadmapRepository(storage),
+        learningRepository: LocalLearningRepository(storage),
       );
       await first.load();
       await first.createDream(
@@ -262,6 +265,7 @@ void main() {
       final second = AppController(
         LocalDreamRepository(storage),
         roadmapRepository: LocalRoadmapRepository(storage),
+        learningRepository: LocalLearningRepository(storage),
       );
       await second.load();
 
@@ -284,6 +288,7 @@ Future<AppController> _controllerWithRoadmap(
   final controller = AppController(
     LocalDreamRepository(storage),
     roadmapRepository: LocalRoadmapRepository(storage),
+    learningRepository: LocalLearningRepository(storage),
   );
   await controller.load();
   await controller.updateProfile(firstName: 'Amani', age: 17, country: 'Rwanda');
